@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deepfake Detection System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 60px 20px;
+            text-align: center;
+            background: #f8f9fa;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin-bottom: 30px;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f0f0;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8e8e8;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-info {
+            margin: 20px 0;
+            padding: 15px;
+            background: #e8f4f8;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .file-info.show {
+            display: block;
+        }
+
+        .file-info strong {
+            color: #667eea;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .result {
+            margin-top: 30px;
+            padding: 30px;
+            border-radius: 15px;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result.real {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .result.fake {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+        }
+
+        .result-header {
+            font-size: 2em;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .result-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .result-item {
+            background: rgba(255,255,255,0.2);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .result-item-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+
+        .result-item-value {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #0c5460;
+        }
+
+        .status.warning {
+            background: #fff3cd;
+            color: #856404;
+            border-left: 4px solid #856404;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .model-select {
+            margin-bottom: 20px;
+        }
+
+        .model-select label {
+            display: block;
+            margin-bottom: 10px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .model-select select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 1em;
+            background: white;
+        }
+
+        .model-select select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎭 Deepfake Detection</h1>
+            <p>AI-Powered Video Analysis System</p>
+        </div>
+
+        <div class="content">
+            <div id="status" class="status info">
+                <strong>System Status:</strong> <span id="statusText">Checking...</span>
+            </div>
+
+            <div class="model-select">
+                <label for="modelSelect">Select Model:</label>
+                <select id="modelSelect">
+                    <option value="models/best_model.pth">Default Model</option>
+                </select>
+            </div>
+
+            <div class="demo-mode" id="demoModeContainer" style="display: none;">
+                <label style="display: flex; align-items: center; gap: 10px; padding: 15px; background: #fff3cd; border-radius: 10px; margin-bottom: 20px;">
+                    <input type="checkbox" id="demoMode" style="width: 20px; height: 20px; cursor: pointer;">
+                    <div>
+                        <strong>Demo Mode</strong> - Test the interface without a trained model
+                        <div style="font-size: 0.85em; color: #666; margin-top: 5px;">
+                            Uses simulated predictions for demonstration purposes
+                        </div>
+                    </div>
+                </label>
+            </div>
+
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📹</div>
+                <div class="upload-text">Click to upload or drag & drop</div>
+                <div class="upload-hint">Supports: MP4, AVI, MOV, MKV, FLV, WMV (Max 500MB)</div>
+                <input type="file" id="fileInput" accept="video/*">
+            </div>
+
+            <div class="file-info" id="fileInfo">
+                <strong>Selected file:</strong> <span id="fileName"></span><br>
+                <strong>Size:</strong> <span id="fileSize"></span>
+            </div>
+
+            <button class="btn" id="analyzeBtn" disabled>Analyze Video</button>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 15px;">Analyzing video... This may take a moment.</p>
+            </div>
+
+            <div class="error" id="error"></div>
+
+            <div class="result" id="result">
+                <div class="result-header" id="resultHeader"></div>
+                <div class="result-content">
+                    <div class="result-item">
+                        <div class="result-item-label">Confidence</div>
+                        <div class="result-item-value" id="confidence"></div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-item-label">Real Probability</div>
+                        <div class="result-item-value" id="realProb"></div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-item-label">Fake Probability</div>
+                        <div class="result-item-value" id="fakeProb"></div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-item-label">Preprocessing</div>
+                        <div class="result-item-value" id="preprocessing"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const result = document.getElementById('result');
+        const error = document.getElementById('error');
+        const statusDiv = document.getElementById('status');
+        const statusText = document.getElementById('statusText');
+        const modelSelect = document.getElementById('modelSelect');
+
+        // Check system status on load
+        fetch('/status')
+            .then(res => res.json())
+            .then(data => {
+                if (data.model_available) {
+                    statusText.textContent = 'Ready - Model available';
+                    statusDiv.className = 'status info';
+                    document.getElementById('demoModeContainer').style.display = 'none';
+                } else {
+                    statusText.textContent = 'Demo Mode Available - No trained model found. Enable demo mode to test the interface.';
+                    statusDiv.className = 'status warning';
+                    document.getElementById('demoModeContainer').style.display = 'block';
+                    document.getElementById('demoMode').checked = true;
+                }
+            })
+            .catch(err => {
+                statusText.textContent = 'Error checking status';
+                statusDiv.className = 'status warning';
+            });
+
+        // Load available models
+        fetch('/models')
+            .then(res => res.json())
+            .then(data => {
+                const select = modelSelect;
+                select.innerHTML = '';
+                if (data.models.length === 0) {
+                    select.innerHTML = '<option value="">No models available</option>';
+                } else {
+                    data.models.forEach(model => {
+                        const option = document.createElement('option');
+                        option.value = model.path;
+                        option.textContent = model.name;
+                        select.appendChild(option);
+                    });
+                }
+            });
+
+        // Upload area click
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (!file.type.startsWith('video/')) {
+                showError('Please select a video file');
+                return;
+            }
+
+            fileInput.files = new DataTransfer().files; // Clear previous
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            fileInput.files = dataTransfer.files;
+
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            fileInfo.classList.add('show');
+            analyzeBtn.disabled = false;
+            result.classList.remove('show');
+            error.classList.remove('show');
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // Analyze button
+        analyzeBtn.addEventListener('click', async () => {
+            if (!fileInput.files.length) return;
+
+            const formData = new FormData();
+            formData.append('video', fileInput.files[0]);
+            formData.append('model_path', modelSelect.value || 'models/best_model.pth');
+            formData.append('use_demo', document.getElementById('demoMode').checked ? 'true' : 'false');
+
+            loading.classList.add('show');
+            analyzeBtn.disabled = true;
+            result.classList.remove('show');
+            error.classList.remove('show');
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                loading.classList.remove('show');
+                analyzeBtn.disabled = false;
+
+                if (!response.ok) {
+                    if (data.demo_available && data.error) {
+                        // Offer to use demo mode
+                        if (confirm(data.error + '\n\nWould you like to use Demo Mode instead?')) {
+                            document.getElementById('demoMode').checked = true;
+                            analyzeBtn.click(); // Retry with demo mode
+                            return;
+                        }
+                    }
+                    showError(data.error || 'Prediction failed');
+                    return;
+                }
+
+                displayResult(data);
+            } catch (err) {
+                loading.classList.remove('show');
+                analyzeBtn.disabled = false;
+                showError('Network error: ' + err.message);
+            }
+        });
+
+        function displayResult(data) {
+            const isReal = data.prediction === 'Real';
+            result.className = `result ${isReal ? 'real' : 'fake'} show`;
+            
+            let headerText = `Prediction: ${data.prediction}`;
+            if (data.demo_mode) {
+                headerText += ' (Demo Mode)';
+            }
+            document.getElementById('resultHeader').textContent = headerText;
+            document.getElementById('confidence').textContent = 
+                (data.confidence * 100).toFixed(1) + '%';
+            document.getElementById('realProb').textContent = 
+                (data.probabilities.real * 100).toFixed(1) + '%';
+            document.getElementById('fakeProb').textContent = 
+                (data.probabilities.fake * 100).toFixed(1) + '%';
+            document.getElementById('preprocessing').textContent = 
+                data.preprocessing_success ? '✓ Success' : '⚠ Partial';
+        }
+
+        function showError(message) {
+            error.textContent = message;
+            error.classList.add('show');
+        }
+    </script>
+</body>
+</html>
